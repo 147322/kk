@@ -45,7 +45,7 @@ export type ChannelBrokerRuntime = {
 };
 
 let runtime: ChannelBrokerRuntime = {};
-const activeInboundDedupeKeys = new Set<string>();
+const activeInboundDedupeKeys = new Map<string, symbol>();
 
 type ChannelBrokerDurableInboundMetadata = {
   providerId: string;
@@ -196,28 +196,32 @@ function createRuntimeFromPluginRuntime(pluginRuntime: PluginRuntime): ChannelBr
         account.providerId,
       );
       const metadata = { providerId: account.providerId, platform: event.platform, ackPolicy };
-      let acceptResult = await journal.accept(dedupeKey, event, { metadata });
-      if (acceptResult.kind === "completed") {
-        return { status: "duplicate" };
+      const activeToken = Symbol(dedupeKey);
+      const ownsActiveDedupeKey = !activeInboundDedupeKeys.has(dedupeKey);
+      if (ownsActiveDedupeKey) {
+        activeInboundDedupeKeys.set(dedupeKey, activeToken);
       }
-      if (acceptResult.kind === "pending") {
-        if (activeInboundDedupeKeys.has(dedupeKey)) {
-          return { status: "pending", message: "delivery pending" };
-        }
-        await journal.deletePending(dedupeKey);
-        acceptResult = await journal.accept(dedupeKey, event, { metadata });
+      try {
+        let acceptResult = await journal.accept(dedupeKey, event, { metadata });
         if (acceptResult.kind === "completed") {
           return { status: "duplicate" };
         }
         if (acceptResult.kind === "pending") {
-          return { status: "pending", message: "delivery pending" };
+          if (!ownsActiveDedupeKey) {
+            return { status: "pending", message: "delivery pending" };
+          }
+          await journal.deletePending(dedupeKey);
+          acceptResult = await journal.accept(dedupeKey, event, { metadata });
+          if (acceptResult.kind === "completed") {
+            return { status: "duplicate" };
+          }
+          if (acceptResult.kind === "pending") {
+            return { status: "pending", message: "delivery pending" };
+          }
         }
-      }
-      activeInboundDedupeKeys.add(dedupeKey);
-      if (ackPolicy === "after_receive_record") {
-        await journal.complete(dedupeKey, { metadata });
-      }
-      try {
+        if (ackPolicy === "after_receive_record") {
+          await journal.complete(dedupeKey, { metadata });
+        }
         const cfg = pluginRuntime.config.current() as CoreConfig;
         const chatKind = conversationKind(event.conversation.type);
         const replyTarget = buildInboundReplyTarget(event);
@@ -372,7 +376,9 @@ function createRuntimeFromPluginRuntime(pluginRuntime: PluginRuntime): ChannelBr
         }
         throw error;
       } finally {
-        activeInboundDedupeKeys.delete(dedupeKey);
+        if (ownsActiveDedupeKey && activeInboundDedupeKeys.get(dedupeKey) === activeToken) {
+          activeInboundDedupeKeys.delete(dedupeKey);
+        }
       }
     },
   };
