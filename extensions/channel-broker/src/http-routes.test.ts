@@ -296,8 +296,8 @@ describe("channel-broker HTTP routes", () => {
         messageId: "101",
         messageIdFull: "evt-1",
         reply: expect.objectContaining({
-          to: "telegram:-100123?conversationType=thread&threadId=77",
-          originatingTo: "telegram:-100123?conversationType=thread&threadId=77",
+          to: "broker:telegram:-100123?conversationType=thread&threadId=77",
+          originatingTo: "broker:telegram:-100123?conversationType=thread&threadId=77",
         }),
         message: expect.objectContaining({
           rawBody: "/verbose status",
@@ -311,7 +311,7 @@ describe("channel-broker HTTP routes", () => {
         storePath: "/tmp/sessions.json",
         sessionKey: "agent:main:channel-broker:telegram:-100123",
         ctx: expect.objectContaining({
-          To: "telegram:-100123?conversationType=thread&threadId=77",
+          To: "broker:telegram:-100123?conversationType=thread&threadId=77",
           BrokerProviderId: "acme",
           BrokerPlatform: "telegram",
         }),

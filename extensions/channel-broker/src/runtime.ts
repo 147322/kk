@@ -98,12 +98,13 @@ function conversationKind(
 }
 
 function buildInboundReplyTarget(event: BrokerInboundEventV1): string {
-  return buildBrokerConversationTarget({
+  const platformTarget = buildBrokerConversationTarget({
     platform: event.platform,
     conversationId: event.conversation.id,
     conversationType: event.conversation.type,
     ...(event.conversation.threadId ? { threadId: event.conversation.threadId } : {}),
   });
+  return `broker:${platformTarget}`;
 }
 
 function toInboundMediaFacts(
