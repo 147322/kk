@@ -86,11 +86,12 @@ function buildCanonicalBrokerTarget(target: BrokerConversationTarget): string {
     target.conversationType && target.conversationType !== "channel"
       ? `${target.conversationType}:${target.conversationId}`
       : target.conversationId;
-  return buildBrokerConversationTarget({
+  const platformTarget = buildBrokerConversationTarget({
     platform: target.platform,
     conversationId,
     ...(target.threadId ? { threadId: target.threadId } : {}),
   });
+  return `broker:${platformTarget}`;
 }
 
 const channelBrokerMessageAdapter = defineChannelMessageAdapter({

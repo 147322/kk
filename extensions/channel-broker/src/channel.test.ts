@@ -817,7 +817,7 @@ describe("channel-broker plugin", () => {
     expect(route).toMatchObject({
       chatType: "channel",
       peer: { kind: "channel", id: "telegram:-1001234567890" },
-      to: "telegram:-1001234567890?threadId=42",
+      to: "broker:telegram:-1001234567890?threadId=42",
       threadId: "42",
     });
   });
@@ -845,7 +845,7 @@ describe("channel-broker plugin", () => {
     expect(route).toMatchObject({
       chatType: "direct",
       peer: { kind: "direct", id: "telegram:123456789" },
-      to: "telegram:direct%3A123456789",
+      to: "broker:telegram:direct%3A123456789",
     });
   });
 
@@ -971,7 +971,7 @@ describe("channel-broker plugin", () => {
     expect(route).toMatchObject({
       chatType: "direct",
       peer: { kind: "direct", id: "discord:123456789012345678" },
-      to: "discord:direct%3A123456789012345678",
+      to: "broker:discord:direct%3A123456789012345678",
     });
   });
 
@@ -1105,12 +1105,12 @@ describe("channel-broker plugin", () => {
     expect(dmRoute).toMatchObject({
       chatType: "direct",
       peer: { kind: "direct", id: "slack:U12345678" },
-      to: "slack:direct%3AU12345678",
+      to: "broker:slack:direct%3AU12345678",
     });
     expect(threadRoute).toMatchObject({
       chatType: "channel",
       peer: { kind: "channel", id: "slack:C12345678" },
-      to: "slack:C12345678?threadId=1716500000.000001",
+      to: "broker:slack:C12345678?threadId=1716500000.000001",
       threadId: "1716500000.000001",
     });
   });
