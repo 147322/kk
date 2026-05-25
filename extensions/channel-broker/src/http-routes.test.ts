@@ -206,7 +206,7 @@ describe("channel-broker HTTP routes", () => {
   });
 
   it("verifies signatures, normalizes events, and delegates durable receive ack", async () => {
-    const body = inboundBody();
+    const body = inboundBody("user-1", { providerId: "ACME" });
     const receiveInboundEvent = vi.fn(async () => ({ status: "accepted" as const }));
     setChannelBrokerRuntime({ receiveInboundEvent });
     const res = createResponse();
