@@ -501,9 +501,7 @@ export function normalizeBrokerInboundEvent(event: BrokerInboundEventV1): Broker
     },
     message: {
       id: requireBrokerString(event.message.id, "broker message id"),
-      ...(normalizeBrokerMessageText(event.message.text)
-        ? { text: event.message.text }
-        : {}),
+      ...(normalizeBrokerMessageText(event.message.text) ? { text: event.message.text } : {}),
       ...(attachments ? { attachments } : {}),
       ...(normalizeOptionalBrokerString(event.message.timestamp)
         ? { timestamp: event.message.timestamp?.trim() }

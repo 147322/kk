@@ -472,9 +472,7 @@ export async function sendChannelBrokerMedia(params: {
   });
 }
 
-export async function sendChannelBrokerOutboundText(
-  ctx: ChannelOutboundContext,
-): Promise<{
+export async function sendChannelBrokerOutboundText(ctx: ChannelOutboundContext): Promise<{
   channel: typeof CHANNEL_ID;
   messageId: string;
   receipt: ChannelMessageSendResult["receipt"];
