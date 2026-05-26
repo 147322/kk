@@ -139,16 +139,31 @@ async function deliverBrokerInboundReply(params: {
   account: ResolvedChannelBrokerAccount;
   to: string;
   payload: ReplyPayload;
+  kind?: "tool" | "block" | "final";
   threadId?: string | number | null;
   replyToId?: string | number | null;
 }) {
   const {
     sendChannelBrokerMedia,
     sendChannelBrokerPayload,
+    sendChannelBrokerPreviewUpdate,
     sendChannelBrokerText,
   }: typeof import("./outbound.js") = await import("./outbound.js");
   const text = params.payload.text ?? "";
   const mediaUrl = params.payload.mediaUrl ?? params.payload.mediaUrls?.[0];
+  if (params.kind === "tool" || params.kind === "block") {
+    return await sendChannelBrokerPreviewUpdate({
+      cfg: params.cfg,
+      accountId: params.account.providerId,
+      to: params.to,
+      text,
+      payload: params.payload,
+      mediaUrl,
+      threadId: params.threadId,
+      replyToId: params.replyToId,
+      audioAsVoice: params.payload.audioAsVoice,
+    });
+  }
   const needsPayloadTransport = Boolean(
     params.payload.channelData ||
     params.payload.presentation ||
@@ -346,12 +361,13 @@ function createRuntimeFromPluginRuntime(pluginRuntime: PluginRuntime): ChannelBr
                       replyTo: Boolean(event.message.replyToId),
                     },
                   }),
-                  deliver: async (payload) =>
+                  deliver: async (payload, info) =>
                     await deliverBrokerInboundReply({
                       cfg,
                       account,
                       to: replyTarget,
                       payload,
+                      kind: info.kind,
                       threadId: event.conversation.threadId,
                       replyToId: event.message.replyToId,
                     }),
