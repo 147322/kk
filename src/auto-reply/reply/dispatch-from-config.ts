@@ -2157,11 +2157,7 @@ export async function dispatchReplyFromConfig(
         waitForDirectBlockReplyDelivery?: boolean;
       },
     ): ((...args: Args) => Promise<void>) | undefined => {
-      if (
-        !callback &&
-        !options?.waitForDirectBlockReplyDelivery &&
-        (!suppressAutomaticSourceDelivery || !canTrackSession)
-      ) {
+      if (!callback) {
         return undefined;
       }
       return async (...args: Args) => {
