@@ -28,6 +28,10 @@ const INSTALL_TIMEOUT_MS = readPositiveInt(
 );
 const RPC_TIMEOUT_MS = readPositiveInt(process.env.OPENCLAW_KITCHEN_SINK_RPC_CALL_MS, 60000);
 const MAX_RSS_MIB = readPositiveInt(process.env.OPENCLAW_KITCHEN_SINK_MAX_RSS_MIB, 2048);
+const OUTPUT_CAPTURE_CHARS = readPositiveInt(
+  process.env.OPENCLAW_KITCHEN_SINK_OUTPUT_CAPTURE_CHARS,
+  1024 * 1024,
+);
 const DEFAULT_PORT = 19000 + Math.floor(Math.random() * 1000);
 
 let callGatewayModulePromise;
@@ -54,7 +58,7 @@ function resolveOpenClawRunner() {
   return { pnpm: true, baseArgs: ["openclaw"], label: "pnpm openclaw" };
 }
 
-function makeEnv() {
+export function makeEnv() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-kitchen-sink-rpc-"));
   const home = path.join(root, "home");
   const stateDir = path.join(home, ".openclaw");
@@ -64,7 +68,8 @@ function makeEnv() {
     env: {
       ...process.env,
       HOME: home,
-      OPENCLAW_HOME: stateDir,
+      USERPROFILE: home,
+      OPENCLAW_HOME: home,
       OPENCLAW_STATE_DIR: stateDir,
       OPENCLAW_CONFIG_PATH: path.join(stateDir, "openclaw.json"),
       OPENCLAW_NO_ONBOARD: "1",
@@ -73,6 +78,31 @@ function makeEnv() {
         process.env.OPENCLAW_KITCHEN_SINK_PERSONALITY || "conformance",
     },
   };
+}
+
+export async function cleanupKitchenSinkEnv(root, options = {}) {
+  if (root) {
+    const attempts = Math.max(1, options.attempts ?? 5);
+    const delayMs = Math.max(0, options.delayMs ?? 250);
+    let lastError;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        fs.rmSync(root, { recursive: true, force: true });
+        return true;
+      } catch (error) {
+        lastError = error;
+        if (attempt < attempts) {
+          await delay(delayMs);
+        }
+      }
+    }
+    if (options.warn !== false) {
+      const message = lastError instanceof Error ? lastError.message : String(lastError);
+      console.error(`Kitchen Sink RPC temp root cleanup failed; preserved ${root}: ${message}`);
+    }
+    return false;
+  }
+  return true;
 }
 
 function writeJson(file, value) {
@@ -84,14 +114,30 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
+export function appendBoundedOutput(buffer, chunk, maxChars = OUTPUT_CAPTURE_CHARS) {
+  const text = String(chunk);
+  const combined = `${buffer.text}${text}`;
+  const overflowChars = Math.max(0, combined.length - maxChars);
+  return {
+    text: overflowChars > 0 ? combined.slice(overflowChars) : combined,
+    truncatedChars: buffer.truncatedChars + overflowChars,
+  };
+}
+
+function formatCapturedOutput(label, buffer) {
+  return buffer.truncatedChars > 0
+    ? `[${label} truncated ${buffer.truncatedChars} chars]\n${buffer.text}`
+    : buffer.text;
+}
+
 function runCommand(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(command, args, {
       stdio: ["ignore", "pipe", "pipe"],
       ...options,
     });
-    let stdout = "";
-    let stderr = "";
+    let stdout = { text: "", truncatedChars: 0 };
+    let stderr = { text: "", truncatedChars: 0 };
     const timeoutMs = options.timeoutMs ?? COMMAND_TIMEOUT_MS;
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -100,10 +146,10 @@ function runCommand(command, args, options = {}) {
       setTimeout(() => child.kill("SIGKILL"), 2000).unref();
     }, timeoutMs);
     child.stdout?.on("data", (chunk) => {
-      stdout += String(chunk);
+      stdout = appendBoundedOutput(stdout, chunk);
     });
     child.stderr?.on("data", (chunk) => {
-      stderr += String(chunk);
+      stderr = appendBoundedOutput(stderr, chunk);
     });
     child.on("error", (error) => {
       clearTimeout(timer);
@@ -112,10 +158,21 @@ function runCommand(command, args, options = {}) {
     child.on("close", (status, signal) => {
       clearTimeout(timer);
       if (status === 0) {
-        resolve({ stdout, stderr });
+        resolve({
+          stdout: stdout.text,
+          stderr: stderr.text,
+          stdoutTruncatedChars: stdout.truncatedChars,
+          stderrTruncatedChars: stderr.truncatedChars,
+        });
         return;
       }
-      const detail = [stdout, stderr].filter(Boolean).join("\n").trim();
+      const detail = [
+        formatCapturedOutput("stdout", stdout),
+        formatCapturedOutput("stderr", stderr),
+      ]
+        .filter(Boolean)
+        .join("\n")
+        .trim();
       const failure = timedOut
         ? `timed out after ${timeoutMs}ms`
         : `failed with ${signal || status}`;
@@ -524,11 +581,11 @@ function valuesForKey(value, key) {
   return values;
 }
 
-function extractPluginCommandNames(payload) {
+export function extractPluginCommandNames(payload) {
   const commands = Array.isArray(payload?.commands) ? payload.commands : [];
   const names = [];
   for (const entry of commands) {
-    if (entry?.source !== "plugin" && entry?.pluginId !== PLUGIN_ID) {
+    if (entry?.source !== "plugin") {
       continue;
     }
     names.push(entry?.name, entry?.nativeName);
@@ -539,6 +596,7 @@ function extractPluginCommandNames(payload) {
   return names
     .filter(isNonEmptyString)
     .map((name) => name.replace(/^\//u, ""))
+    .filter((name, index, all) => all.indexOf(name) === index)
     .toSorted((left, right) => left.localeCompare(right));
 }
 
@@ -840,53 +898,57 @@ export async function main() {
   const port = readPositiveInt(process.env.OPENCLAW_KITCHEN_SINK_RPC_PORT, DEFAULT_PORT);
   const { root, env } = makeEnv();
   const logPath = path.join(root, "gateway.log");
+  const keepTmp = process.env.OPENCLAW_KITCHEN_SINK_KEEP_TMP === "1";
+  let failed = false;
+  let child;
 
-  console.log(`Kitchen Sink RPC walk using ${PLUGIN_SPEC} via ${runner.label}`);
-  await runOpenClaw(runner, ["plugins", "install", PLUGIN_SPEC], env, {
-    timeoutMs: INSTALL_TIMEOUT_MS,
-  });
-  runner = resolveOpenClawRunner();
-  console.log(`Kitchen Sink RPC runtime runner: ${runner.label}`);
-  configureKitchenSink(env, port);
-  await runOpenClaw(runner, ["plugins", "enable", PLUGIN_ID], env, { timeoutMs: 60000 });
-  const inspect = parseJsonOutput(
-    (await runOpenClaw(runner, ["plugins", "inspect", PLUGIN_ID, "--runtime", "--json"], env))
-      .stdout,
-  );
-  if (inspect?.plugin?.status !== "loaded") {
-    throw new Error(`Kitchen Sink plugin did not inspect as loaded: ${JSON.stringify(inspect)}`);
-  }
-  const inspectPlugin = inspect.plugin ?? {};
-  const inspectProviders = [
-    ...(Array.isArray(inspectPlugin.providerIds) ? inspectPlugin.providerIds : []),
-    ...(Array.isArray(inspectPlugin.providers) ? inspectPlugin.providers : []),
-  ];
-  assertIncludesAny(inspectProviders, EXPECTED_PROVIDERS, "plugins inspect providers");
-
-  const child = await startGateway(runner, port, env, logPath);
   const processSamples = [];
-  const sampleGateway = async () => {
-    const windowsSampleOptions = runner.pnpm
-      ? { windowsCommandLineNeedles: ["gateway", "--port", String(port)] }
-      : {};
-    let sample = await sampleProcess(child.pid, windowsSampleOptions);
-    if (!sample && process.platform === "win32") {
-      sample = await sampleWindowsProcessByPort(port);
-    }
-    if (sample) {
-      processSamples.push(sample);
-    }
-    return sample;
-  };
   let sampleInFlight = null;
-  const collectTimedSample = () => {
-    sampleInFlight ??= sampleGateway().finally(() => {
-      sampleInFlight = null;
-    });
-    return sampleInFlight;
-  };
   let sampleTimer;
   try {
+    console.log(`Kitchen Sink RPC walk using ${PLUGIN_SPEC} via ${runner.label}`);
+    await runOpenClaw(runner, ["plugins", "install", PLUGIN_SPEC], env, {
+      timeoutMs: INSTALL_TIMEOUT_MS,
+    });
+    runner = resolveOpenClawRunner();
+    console.log(`Kitchen Sink RPC runtime runner: ${runner.label}`);
+    configureKitchenSink(env, port);
+    await runOpenClaw(runner, ["plugins", "enable", PLUGIN_ID], env, { timeoutMs: 60000 });
+    const inspect = parseJsonOutput(
+      (await runOpenClaw(runner, ["plugins", "inspect", PLUGIN_ID, "--runtime", "--json"], env))
+        .stdout,
+    );
+    if (inspect?.plugin?.status !== "loaded") {
+      throw new Error(`Kitchen Sink plugin did not inspect as loaded: ${JSON.stringify(inspect)}`);
+    }
+    const inspectPlugin = inspect.plugin ?? {};
+    const inspectProviders = [
+      ...(Array.isArray(inspectPlugin.providerIds) ? inspectPlugin.providerIds : []),
+      ...(Array.isArray(inspectPlugin.providers) ? inspectPlugin.providers : []),
+    ];
+    assertIncludesAny(inspectProviders, EXPECTED_PROVIDERS, "plugins inspect providers");
+
+    child = await startGateway(runner, port, env, logPath);
+    const sampleGateway = async () => {
+      const windowsSampleOptions = runner.pnpm
+        ? { windowsCommandLineNeedles: ["gateway", "--port", String(port)] }
+        : {};
+      let sample = await sampleProcess(child.pid, windowsSampleOptions);
+      if (!sample && process.platform === "win32") {
+        sample = await sampleWindowsProcessByPort(port);
+      }
+      if (sample) {
+        processSamples.push(sample);
+      }
+      return sample;
+    };
+    const collectTimedSample = () => {
+      sampleInFlight ??= sampleGateway().finally(() => {
+        sampleInFlight = null;
+      });
+      return sampleInFlight;
+    };
+
     await waitForGatewayReady(child, port, logPath);
     const initialSample = await sampleGateway();
     sampleTimer = setInterval(() => {
@@ -995,6 +1057,7 @@ export async function main() {
     );
     console.log("Kitchen Sink RPC walk passed");
   } catch (error) {
+    failed = true;
     console.error(tailFile(logPath));
     throw error;
   } finally {
@@ -1002,6 +1065,11 @@ export async function main() {
       clearInterval(sampleTimer);
     }
     await stopGateway(child);
+    if (!failed && !keepTmp) {
+      await cleanupKitchenSinkEnv(root);
+    } else if (failed || keepTmp) {
+      console.error(`Kitchen Sink RPC temp root preserved: ${root}`);
+    }
   }
 }
 
