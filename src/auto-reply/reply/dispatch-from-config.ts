@@ -2131,7 +2131,7 @@ export async function dispatchReplyFromConfig(
       }
       // Direct block replies are queued asynchronously so lightweight replies do
       // not wait for dispatcher idle. Flush only before later tool/progress
-      // callbacks where block-before-tool ordering is externally visible.
+      // callbacks and final completion where external ordering is visible.
       hasPendingDirectBlockReplyDelivery = false;
       await waitForReplyDispatcherIdle(dispatcher, abortSignal);
     };
@@ -2612,6 +2612,7 @@ export async function dispatchReplyFromConfig(
         accumulatedBlockTtsText.trim()
       ) {
         try {
+          await waitForPendingDirectBlockReplyDelivery(getDispatchAbortSignal());
           throwIfDispatchOperationAborted();
           const ttsSyntheticReply = await maybeApplyTtsToReplyPayload({
             payload: { text: accumulatedBlockTtsText },
@@ -2671,6 +2672,7 @@ export async function dispatchReplyFromConfig(
       }
     }
 
+    await waitForPendingDirectBlockReplyDelivery(getDispatchAbortSignal());
     const counts = dispatcher.getQueuedCounts();
     counts.final += routedFinalCount;
     commitInboundDedupeIfClaimed();
