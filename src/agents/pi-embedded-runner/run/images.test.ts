@@ -383,7 +383,7 @@ describe("loadImageFromRef", () => {
 
       expect(image?.type).toBe("image");
       expect(image?.mimeType).toBe("image/png");
-      expect(image?.data).toBe(OPTIMIZED_TINY_PNG_BASE64);
+      expect(image?.data).toBe(TINY_PNG_BASE64);
     } finally {
       await fs.rm(sandboxParent, { recursive: true, force: true });
     }

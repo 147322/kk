@@ -55,6 +55,7 @@ vi.mock("./pi-model-discovery.js", () => ({
 }));
 
 vi.mock("./pi-embedded-runner/model.js", () => ({
+  resolveModelAsync: (...args: unknown[]) => resolveModelWithRegistryMock(...args),
   resolveModelWithRegistry: (...args: unknown[]) => resolveModelWithRegistryMock(...args),
 }));
 
