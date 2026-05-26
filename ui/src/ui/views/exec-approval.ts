@@ -164,9 +164,6 @@ export function renderExecApprovalPrompt(state: AppViewState) {
           ? html`<div class="exec-approval-error">${state.execApprovalError}</div>`
           : nothing}
         <div class="exec-approval-actions">
-          <button class="btn" @click=${() => state.handleExecApprovalDismiss()}>
-            ${t("common.dismiss")}
-          </button>
           <button
             class="btn primary"
             ?disabled=${state.execApprovalBusy}

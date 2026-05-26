@@ -174,6 +174,18 @@ describe("approval and confirmation modals", () => {
     expect(handleExecApprovalDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("does not render a visible neutral dismiss action", async () => {
+    render(renderExecApprovalPrompt(createExecState()), container);
+
+    await getRenderedDialog();
+
+    expect(
+      Array.from(container.querySelectorAll(".exec-approval-actions button")).map((button) =>
+        button.textContent?.trim(),
+      ),
+    ).toEqual(["Allow once", "Always allow", "Deny"]);
+  });
+
   it("renders a reopen control when all pending approvals are dismissed", () => {
     const handleExecApprovalShow = vi.fn();
     render(
@@ -255,7 +267,7 @@ describe("approval and confirmation modals", () => {
       Array.from(container.querySelectorAll(".exec-approval-actions button")).map((button) =>
         button.textContent?.trim(),
       ),
-    ).toEqual(["关闭", "允许一次", "始终允许", "拒绝"]);
+    ).toEqual(["允许一次", "始终允许", "拒绝"]);
   });
 
   it("uses the shared modal primitive for gateway URL confirmation and cancels on Escape", async () => {
