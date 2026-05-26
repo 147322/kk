@@ -856,8 +856,12 @@ export async function runPreflightCompactionIfNeeded(params: {
 
   if (!result.compacted) {
     const reason = result.reason ?? "not_compacted";
-    logVerbose(`preflightCompaction no-op: sessionKey=${params.sessionKey} reason=${reason}`);
-    return entry ?? params.sessionEntry;
+    if (isPreflightCompactionSkipReason(reason)) {
+      logVerbose(`preflightCompaction skipped: sessionKey=${params.sessionKey} reason=${reason}`);
+      return entry ?? params.sessionEntry;
+    }
+    logVerbose(`preflightCompaction failed: sessionKey=${params.sessionKey} reason=${reason}`);
+    throw new Error(`Preflight compaction required but failed: ${reason}`);
   }
 
   await deps.incrementCompactionCount({
