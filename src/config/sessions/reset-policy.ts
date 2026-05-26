@@ -1,7 +1,7 @@
 import type { SessionConfig, SessionResetConfig } from "../types.base.js";
 import { DEFAULT_IDLE_MINUTES } from "./types.js";
 
-export type SessionResetMode = "daily" | "idle";
+export type SessionResetMode = "daily" | "idle" | "adaptive";
 export type SessionResetType = "direct" | "group" | "thread";
 
 export type SessionResetPolicy = {
@@ -15,6 +15,8 @@ export type SessionFreshness = {
   fresh: boolean;
   dailyResetAt?: number;
   idleExpiresAt?: number;
+  staleDaily?: boolean;
+  staleIdle?: boolean;
   staleReason?: SessionResetMode;
 };
 
@@ -63,7 +65,7 @@ export function resolveSessionResetPolicy(params: {
     if (Number.isFinite(normalized)) {
       idleMinutes = Math.max(normalized, 0);
     }
-  } else if (mode === "idle") {
+  } else if (mode === "idle" || mode === "adaptive") {
     idleMinutes = DEFAULT_IDLE_MINUTES;
   }
 
@@ -82,7 +84,7 @@ export function evaluateSessionFreshness(params: {
   const lastInteractionAt =
     resolveTimestamp(params.lastInteractionAt, params.now) ?? sessionStartedAt;
   const dailyResetAt =
-    params.policy.mode === "daily"
+    params.policy.mode === "daily" || params.policy.mode === "adaptive"
       ? resolveDailyResetAtMs(params.now, params.policy.atHour)
       : undefined;
   const idleExpiresAt =
@@ -92,19 +94,25 @@ export function evaluateSessionFreshness(params: {
   const staleDaily = dailyResetAt != null && sessionStartedAt < dailyResetAt;
   const staleIdle = idleExpiresAt != null && params.now > idleExpiresAt;
   const staleReason =
-    staleDaily && staleIdle
-      ? (dailyResetAt ?? Number.POSITIVE_INFINITY) <= (idleExpiresAt ?? Number.POSITIVE_INFINITY)
-        ? "daily"
-        : "idle"
-      : staleIdle
-        ? "idle"
-        : staleDaily
+    params.policy.mode === "adaptive"
+      ? staleDaily && staleIdle
+        ? "adaptive"
+        : undefined
+      : staleDaily && staleIdle
+        ? (dailyResetAt ?? Number.POSITIVE_INFINITY) <= (idleExpiresAt ?? Number.POSITIVE_INFINITY)
           ? "daily"
-          : undefined;
+          : "idle"
+        : staleIdle
+          ? "idle"
+          : staleDaily
+            ? "daily"
+            : undefined;
   return {
-    fresh: !(staleDaily || staleIdle),
+    fresh: !staleReason,
     dailyResetAt,
     idleExpiresAt,
+    staleDaily,
+    staleIdle,
     ...(staleReason ? { staleReason } : {}),
   };
 }
