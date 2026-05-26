@@ -697,7 +697,8 @@ describe("runMemoryFlushIfNeeded", () => {
       sessionId: "session",
       sessionFile,
       updatedAt: Date.now(),
-      totalTokensFresh: false,
+      totalTokens: 120,
+      totalTokensFresh: true,
     };
 
     const entry = await runPreflightCompactionIfNeeded({
@@ -750,7 +751,8 @@ describe("runMemoryFlushIfNeeded", () => {
       sessionId: "session",
       sessionFile,
       updatedAt: Date.now(),
-      totalTokensFresh: false,
+      totalTokens: 120,
+      totalTokensFresh: true,
     };
 
     await expect(
@@ -797,7 +799,8 @@ describe("runMemoryFlushIfNeeded", () => {
       sessionId: "session",
       sessionFile,
       updatedAt: Date.now(),
-      totalTokensFresh: false,
+      totalTokens: 120,
+      totalTokensFresh: true,
     };
 
     await runPreflightCompactionIfNeeded({
@@ -855,7 +858,8 @@ describe("runMemoryFlushIfNeeded", () => {
         sessionId: "session",
         sessionFile,
         updatedAt: Date.now(),
-        totalTokensFresh: false,
+        totalTokens: 120,
+        totalTokensFresh: true,
       };
       const sessionStore = { "agent:main:telegram:group:redacted": sessionEntry };
 
@@ -907,7 +911,8 @@ describe("runMemoryFlushIfNeeded", () => {
       sessionId: "session",
       sessionFile,
       updatedAt: Date.now(),
-      totalTokensFresh: false,
+      totalTokens: 120,
+      totalTokensFresh: true,
     };
     const sessionStore = { "agent:main:telegram:group:redacted": sessionEntry };
 
