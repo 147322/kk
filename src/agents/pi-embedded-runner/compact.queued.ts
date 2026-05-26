@@ -111,9 +111,9 @@ async function deferOwningContextEngineBudgetCompaction(params: {
       reason: "turn",
       runtimeContext: params.contextEngineRuntimeContext,
       config: params.compactParams.config,
-      onDeferredMaintenance: (promise) => {
+      disposeDeferredContextEngineAfterMaintenance: true,
+      onDeferredMaintenance: () => {
         deferredScheduled = true;
-        void promise.finally(() => disposeContextEngine(params.contextEngine));
       },
     });
   } catch (err) {
