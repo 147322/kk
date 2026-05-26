@@ -378,7 +378,14 @@ Use `error.details.code` from the failed `connect` response to pick the next act
 | `PAIRING_REQUIRED`           | Device identity needs approval. Check `error.details.reason` for `not-paired`, `scope-upgrade`, `role-upgrade`, or `metadata-upgrade`, and use `requestId` / `remediationHint` when present. | Approve pending request: `openclaw devices list` then `openclaw devices approve <requestId>`. Scope/role upgrades use the same flow after you review the requested access.                                                                                                               |
 
 <Note>
-Direct loopback backend RPCs authenticated with the shared gateway token/password should not depend on the CLI's paired-device scope baseline. If subagents or other internal calls still fail with `scope-upgrade`, verify the caller is using `client.id: "gateway-client"` and `client.mode: "backend"` and is not forcing an explicit `deviceIdentity` or device token.
+Direct loopback backend RPCs authenticated with the shared gateway
+token/password may omit device identity only for unscoped internal calls, or for
+scoped approval-runtime calls carrying the internal approval-runtime token.
+Other scoped shared-secret backend calls remain device-bound. If subagents or
+other unscoped internal calls still fail with `scope-upgrade`, verify the caller
+is using `client.id: "gateway-client"` and `client.mode: "backend"` and is not
+requesting operator scopes or forcing an explicit `deviceIdentity` or device
+token.
 </Note>
 
 Device auth v2 migration check:
