@@ -2,7 +2,7 @@ import { resolveSessionAgentId } from "../../agents/agent-scope.js";
 import { resolveEffectiveToolInventory } from "../../agents/tools-effective-inventory.js";
 import { getChannelPlugin } from "../../channels/plugins/index.js";
 import { logVerbose } from "../../globals.js";
-import { listSkillCommandsForAgents } from "../skill-commands.js";
+import { listSkillCommandsForAgents, resolveSkillCommandInvocation } from "../skill-commands.js";
 import {
   buildCommandsMessage,
   buildCommandsMessagePaginated,
@@ -123,10 +123,22 @@ export const handleSkillCommandUsage: CommandHandler = async (params, allowTextC
   }
 
   const [, rawName] = normalized.match(/^\/skill(?:\s+([^\s]+))?/u) ?? [];
+  const agentId = params.sessionKey
+    ? resolveSessionAgentId({ sessionKey: params.sessionKey, config: params.cfg })
+    : params.agentId;
+  const skillCommands =
+    params.skillCommands ??
+    listSkillCommandsForAgents({
+      cfg: params.cfg,
+      agentIds: agentId ? [agentId] : undefined,
+    });
+  if (rawName && resolveSkillCommandInvocation({ commandBodyNormalized: normalized, skillCommands })) {
+    return null;
+  }
   const prefix = rawName ? `Unknown skill: ${rawName}\n\n` : "";
   return {
     shouldContinue: false,
-    reply: { text: `${prefix}${buildSkillCommandUsage(params.skillCommands ?? [])}` },
+    reply: { text: `${prefix}${buildSkillCommandUsage(skillCommands)}` },
   };
 };
 

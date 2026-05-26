@@ -43,9 +43,15 @@ vi.mock("../../agents/agent-scope.js", async () => {
   };
 });
 
-vi.mock("../skill-commands.js", () => ({
-  listSkillCommandsForAgents: listSkillCommandsForAgentsMock,
-}));
+vi.mock("../skill-commands.js", async () => {
+  const actual = await vi.importActual<typeof import("../skill-commands.js")>(
+    "../skill-commands.js",
+  );
+  return {
+    ...actual,
+    listSkillCommandsForAgents: listSkillCommandsForAgentsMock,
+  };
+});
 
 vi.mock("../status.js", async () => {
   const actual = await vi.importActual<typeof import("../status.js")>("../status.js");
@@ -189,6 +195,23 @@ describe("info command handlers", () => {
     expect(result?.shouldContinue).toBe(false);
     expect(result?.reply?.text).toContain("Unknown skill: missing");
     expect(result?.reply?.text).toContain("Usage: /skill <name> [input]");
+  });
+
+  it("lets valid /skill invocations continue to the skill command path", async () => {
+    const params = buildInfoParams("/skill demo_skill input", {
+      commands: { text: true },
+    } as OpenClawConfig);
+    params.skillCommands = [
+      {
+        name: "demo_skill",
+        skillName: "demo-skill",
+        description: "Demo skill",
+      },
+    ];
+
+    const result = await handleSkillCommandUsage(params, true);
+
+    expect(result).toBeNull();
   });
 
   it("uses the canonical command sender identity for /whoami AllowFrom", async () => {
