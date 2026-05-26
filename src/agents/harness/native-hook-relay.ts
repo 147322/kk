@@ -426,12 +426,11 @@ function nativePreToolUseMayRunLoopDetection(registration: NativeHookRelayRegist
   if (!registration.sessionKey) {
     return false;
   }
-  return (
-    resolveToolLoopDetectionConfig({
-      cfg: registration.config,
-      agentId: registration.agentId,
-    })?.enabled === true
-  );
+  const loopDetection = resolveToolLoopDetectionConfig({
+    cfg: registration.config,
+    agentId: registration.agentId,
+  });
+  return loopDetection?.enabled !== false;
 }
 
 function nativeHookRelayEventHasLocalWork(
