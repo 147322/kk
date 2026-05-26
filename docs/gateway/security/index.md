@@ -173,10 +173,12 @@ Treat Gateway and node as one operator trust domain, with different roles:
 - Operator scope levels and approval-time checks are summarized in
   [Operator scopes](/gateway/operator-scopes).
 - Direct loopback backend clients authenticated with the shared gateway
-  token/password can make internal control-plane RPCs without presenting a user
-  device identity. This is not a remote or browser pairing bypass: network
-  clients, node clients, device-token clients, and explicit device identities
-  still go through pairing and scope-upgrade enforcement.
+  token/password can make unscoped internal control-plane RPCs without
+  presenting a user device identity. Scoped shared-secret backend calls stay
+  device-bound unless they use the internal approval-runtime token path. This is
+  not a remote or browser pairing bypass: network clients, node clients,
+  device-token clients, and explicit device identities still go through pairing
+  and scope-upgrade enforcement.
 - `sessionKey` is routing/context selection, not per-user auth.
 - Exec approvals (allowlist + ask) are guardrails for operator intent, not hostile multi-tenant isolation.
 - OpenClaw's product default for trusted single-operator setups is that host exec on `gateway`/`node` is allowed without approval prompts (`security="full"`, `ask="off"` unless you tighten it). That default is intentional UX, not a vulnerability by itself.
