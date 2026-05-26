@@ -97,6 +97,13 @@ function createDefaultSessionMessages(): unknown[] {
 export const sessionMessages: unknown[] = createDefaultSessionMessages();
 export const sessionAbortCompactionMock: Mock<(reason?: unknown) => void> = vi.fn();
 export const createOpenClawCodingToolsMock = vi.fn(() => []);
+export const guardSessionManagerMock = vi.fn(() => ({
+  flushPendingToolResults: vi.fn(),
+}));
+export const applyPiCompactionSettingsFromConfigMock = vi.fn();
+export const createPreparedEmbeddedPiSettingsManagerMock = vi.fn(() => ({
+  getGlobalSettings: vi.fn(() => ({})),
+}));
 export const listRegisteredPluginAgentPromptGuidanceMock = vi.fn((params?: { surface?: string }) =>
   params?.surface === "subagent"
     ? ["Subagent compact command guidance."]
@@ -335,6 +342,15 @@ export function resetCompactHooksHarnessMocks(): void {
   resetCompactSessionStateMocks();
   createOpenClawCodingToolsMock.mockReset();
   createOpenClawCodingToolsMock.mockReturnValue([]);
+  guardSessionManagerMock.mockReset();
+  guardSessionManagerMock.mockReturnValue({
+    flushPendingToolResults: vi.fn(),
+  });
+  applyPiCompactionSettingsFromConfigMock.mockReset();
+  createPreparedEmbeddedPiSettingsManagerMock.mockReset();
+  createPreparedEmbeddedPiSettingsManagerMock.mockReturnValue({
+    getGlobalSettings: vi.fn(() => ({})),
+  });
 }
 
 export async function loadCompactHooksHarness(): Promise<{
@@ -473,14 +489,12 @@ export async function loadCompactHooksHarness(): Promise<{
   }));
 
   vi.doMock("../session-tool-result-guard-wrapper.js", () => ({
-    guardSessionManager: vi.fn(() => ({
-      flushPendingToolResults: vi.fn(),
-    })),
+    guardSessionManager: guardSessionManagerMock,
   }));
 
   vi.doMock("../pi-settings.js", () => ({
     applyPiAutoCompactionGuard: vi.fn(() => ({ supported: true, disabled: false })),
-    applyPiCompactionSettingsFromConfig: vi.fn(),
+    applyPiCompactionSettingsFromConfig: applyPiCompactionSettingsFromConfigMock,
     ensurePiCompactionReserveTokens: vi.fn(),
     isSilentOverflowProneModel: vi.fn(() => false),
     resolveCompactionReserveTokensFloor: vi.fn(() => 0),
@@ -796,9 +810,7 @@ export async function loadCompactHooksHarness(): Promise<{
   }));
 
   vi.doMock("../pi-project-settings.js", () => ({
-    createPreparedEmbeddedPiSettingsManager: vi.fn(() => ({
-      getGlobalSettings: vi.fn(() => ({})),
-    })),
+    createPreparedEmbeddedPiSettingsManager: createPreparedEmbeddedPiSettingsManagerMock,
   }));
 
   vi.doMock("./sandbox-info.js", () => ({
