@@ -185,8 +185,7 @@ function isPreflightCompactionSkipReason(reason?: string): boolean {
   return (
     classification === "below_threshold" ||
     classification === "no_compactable_entries" ||
-    classification === "already_compacted_recently" ||
-    classification === "deferred_background"
+    classification === "already_compacted_recently"
   );
 }
 
@@ -827,7 +826,7 @@ export async function runPreflightCompactionIfNeeded(params: {
     thinkLevel: params.followupRun.run.thinkLevel,
     bashElevated: params.followupRun.run.bashElevated,
     trigger: "budget",
-    deferOwningContextEngineCompaction: true,
+    deferOwningContextEngineCompaction: false,
     currentTokenCount: tokenCountForCompaction ?? freshPersistedTokens,
     contextTokenBudget: contextWindowTokens,
     ownerNumbers: params.followupRun.run.ownerNumbers,

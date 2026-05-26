@@ -441,7 +441,7 @@ describe("runReplyAgent auto-compaction token update", () => {
       sessionId: "session",
       sessionKey,
       trigger: "budget",
-      deferOwningContextEngineCompaction: true,
+      deferOwningContextEngineCompaction: false,
       currentTokenCount: 1_000_000,
     });
     expect(runEmbeddedPiAgentMock).toHaveBeenCalledTimes(1);
