@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { requireNodeSqlite } from "../infra/node-sqlite.js";
 import { configureSqliteWalMaintenance, type SqliteWalMaintenance } from "../infra/sqlite-wal.js";
+import { createSubsystemLogger } from "../logging/subsystem.js";
 import { isRecord } from "../utils.js";
 import { normalizeDeliveryContext } from "../utils/delivery-context.shared.js";
 import type { DeliveryContext } from "../utils/delivery-context.types.js";
@@ -70,6 +71,8 @@ type TaskRegistryDatabase = {
 let cachedDatabase: TaskRegistryDatabase | null = null;
 const TASK_REGISTRY_DIR_MODE = 0o700;
 const TASK_REGISTRY_FILE_MODE = 0o600;
+const log = createSubsystemLogger("task-registry");
+
 const TASK_REGISTRY_SIDECAR_SUFFIXES = ["", "-shm", "-wal"] as const;
 const TASK_RUN_SELECT_COLUMNS = `
   task_id,
@@ -481,7 +484,7 @@ function isSqliteCorruptionError(error: unknown): boolean {
   );
 }
 
-function quarantineCorruptedDatabase(pathname: string): void {
+function quarantineCorruptedDatabase(pathname: string): string | null {
   const quarantinePath = `${pathname}.corrupted.${Date.now()}`;
   try {
     renameSync(pathname, quarantinePath);
@@ -491,8 +494,9 @@ function quarantineCorruptedDatabase(pathname: string): void {
         renameSync(sidecar, `${quarantinePath}${suffix}`);
       }
     }
+    return quarantinePath;
   } catch {
-    // best-effort rename; if it fails, the fresh open will overwrite
+    return null;
   }
 }
 
@@ -518,7 +522,14 @@ function openTaskRegistryDatabase(): TaskRegistryDatabase {
     if (!isSqliteCorruptionError(error) || !existsSync(pathname)) {
       throw error;
     }
-    quarantineCorruptedDatabase(pathname);
+    const quarantinePath = quarantineCorruptedDatabase(pathname);
+    if (quarantinePath) {
+      log.warn("Corrupted task registry database quarantined, creating fresh database", {
+        originalPath: pathname,
+        quarantinePath,
+        error: String(error),
+      });
+    }
     ensureTaskRegistryPermissions(pathname);
     db = new DatabaseSync(pathname);
     db.exec(`PRAGMA synchronous = NORMAL;`);
