@@ -85,6 +85,10 @@ function isSenderAllowed(params: {
   return allowed.some((entry) => candidates.has(entry));
 }
 
+function isBotOriginatedEvent(event: BrokerInboundEventV1): boolean {
+  return event.sender.isBot === true || (event.accountId ? event.sender.id === event.accountId : false);
+}
+
 function normalizeOptionalString(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed || undefined;
@@ -197,6 +201,9 @@ export async function handleChannelBrokerInboundHttpRequest(params: {
     });
   }
   event = accountScopedEvent.event;
+  if (isBotOriginatedEvent(event)) {
+    return sendJson(params.res, 200, { ok: true, status: "ignored", reason: "bot_sender" });
+  }
   if (!isSenderAllowed({ account, event })) {
     return sendJson(params.res, 403, { ok: false, error: "sender_not_allowed" });
   }
