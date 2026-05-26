@@ -345,11 +345,22 @@ function clearPendingCodexNativeHookRelayUnregistersForTests(): void {
 async function ensureCodexWorkspaceDirOnce(workspaceDir: string): Promise<void> {
   const normalized = path.resolve(workspaceDir);
   if (ensuredCodexWorkspaceDirs.has(normalized)) {
-    return;
+    try {
+      const stat = await fs.stat(normalized);
+      if (stat.isDirectory()) {
+        return;
+      }
+    } catch (error) {
+      const code = typeof error === "object" && error ? (error as { code?: unknown }).code : undefined;
+      if (code !== "ENOENT") {
+        throw error;
+      }
+    }
+    ensuredCodexWorkspaceDirs.delete(normalized);
   }
   // Codex attempts re-enter the same workspace repeatedly; caching successful
-  // mkdirs avoids repeated fs work that showed up as multi-second stalls when
-  // the gateway event loop was already under CPU pressure.
+  // mkdirs avoids repeated fs work while still recovering if cleanup prunes
+  // the directory between attempts.
   await fs.mkdir(normalized, { recursive: true });
   ensuredCodexWorkspaceDirs.add(normalized);
 }
@@ -6065,6 +6076,12 @@ export const testing = {
   },
   resetOpenClawCodingToolsFactoryForTests(): void {
     openClawCodingToolsFactoryForTests = undefined;
+  },
+  async ensureCodexWorkspaceDirOnceForTests(workspaceDir: string): Promise<void> {
+    await ensureCodexWorkspaceDirOnce(workspaceDir);
+  },
+  resetEnsuredCodexWorkspaceDirsForTests(): void {
+    ensuredCodexWorkspaceDirs.clear();
   },
   flushPendingCodexNativeHookRelayUnregistersForTests,
   clearPendingCodexNativeHookRelayUnregistersForTests,
