@@ -723,6 +723,7 @@ describe("runMemoryFlushIfNeeded", () => {
     expect(requireCompactEmbeddedPiSessionCall()).toMatchObject({
       trigger: "budget",
       deferOwningContextEngineCompaction: false,
+      contextTokenBudget: 100,
     });
     expect(incrementCompactionCountMock).not.toHaveBeenCalled();
   });
