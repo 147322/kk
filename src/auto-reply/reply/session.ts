@@ -19,7 +19,6 @@ import {
   resolveSessionResetType,
   resolveThreadFlag,
   type SessionFreshness,
-  type SessionResetMode,
 } from "../../config/sessions/reset.js";
 import { resolveAndPersistSessionFile } from "../../config/sessions/session-file.js";
 import { resolveSessionKey } from "../../config/sessions/session-key.js";
@@ -145,24 +144,8 @@ function resolveSessionDefaultAccountId(params: {
 function resolveStaleSessionEndReason(params: {
   entry: SessionEntry | undefined;
   freshness?: SessionFreshness;
-  now: number;
-  resetMode: SessionResetMode;
 }): ReplySessionEndReason | undefined {
-  if (!params.entry || !params.freshness) {
-    return undefined;
-  }
-  const staleDaily = params.freshness.staleDaily === true;
-  const staleIdle = params.freshness.staleIdle === true;
-  if (params.resetMode === "adaptive") {
-    return staleDaily && staleIdle ? "adaptive" : undefined;
-  }
-  if (staleIdle) {
-    return "idle";
-  }
-  if (staleDaily) {
-    return "daily";
-  }
-  return undefined;
+  return params.entry ? params.freshness?.staleReason : undefined;
 }
 
 function hasProviderOwnedSession(entry: SessionEntry | undefined): boolean {
@@ -496,8 +479,6 @@ export async function initSessionState(params: {
     : resolveStaleSessionEndReason({
         entry,
         freshness: entryFreshness,
-        now,
-        resetMode: resetPolicy.mode,
       });
   clearBootstrapSnapshotOnSessionRollover({
     sessionKey,

@@ -197,6 +197,7 @@ describe("resolveSessionResetPolicy", () => {
       fresh: false,
       staleDaily: true,
       staleIdle: false,
+      staleReason: "daily",
     });
   });
 
@@ -218,6 +219,7 @@ describe("resolveSessionResetPolicy", () => {
       staleDaily: false,
       staleIdle: true,
       idleExpiresAt: 5 * 60_000,
+      staleReason: "idle",
     });
   });
 
@@ -240,6 +242,25 @@ describe("resolveSessionResetPolicy", () => {
       staleIdle: true,
       idleExpiresAt: 5 * 60_000,
     });
+    expect(freshness.staleReason).toBe("idle");
+  });
+
+  it("reports the first expired reset deadline when daily and idle are both stale", () => {
+    const now = new Date(2026, 3, 25, 12, 0, 0, 0).getTime();
+    const freshness = evaluateSessionFreshness({
+      updatedAt: now,
+      sessionStartedAt: new Date(2026, 3, 24, 23, 0, 0, 0).getTime(),
+      lastInteractionAt: new Date(2026, 3, 25, 11, 0, 0, 0).getTime(),
+      now,
+      policy: {
+        mode: "daily",
+        atHour: 4,
+        idleMinutes: 30,
+      },
+    });
+
+    expect(freshness.fresh).toBe(false);
+    expect(freshness.staleReason).toBe("daily");
   });
 
   it("does not let future legacy updatedAt values keep daily sessions fresh", () => {
@@ -347,6 +368,7 @@ describe("resolveSessionResetPolicy", () => {
       fresh: false,
       staleDaily: true,
       staleIdle: true,
+      staleReason: "adaptive",
       dailyResetAt: new Date(2026, 0, 18, 4, 0, 0).getTime(),
       idleExpiresAt: new Date(2026, 0, 18, 4, 30, 0).getTime(),
     });

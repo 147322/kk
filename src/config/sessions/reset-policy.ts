@@ -17,6 +17,7 @@ export type SessionFreshness = {
   idleExpiresAt?: number;
   staleDaily?: boolean;
   staleIdle?: boolean;
+  staleReason?: SessionResetMode;
 };
 
 export const DEFAULT_RESET_MODE: SessionResetMode = "daily";
@@ -92,15 +93,27 @@ export function evaluateSessionFreshness(params: {
       : undefined;
   const staleDaily = dailyResetAt != null && sessionStartedAt < dailyResetAt;
   const staleIdle = idleExpiresAt != null && params.now > idleExpiresAt;
-  // adaptive: only stale when BOTH daily boundary has passed AND the session is idle
-  const stale =
-    params.policy.mode === "adaptive" ? staleDaily && staleIdle : staleDaily || staleIdle;
+  const staleReason =
+    params.policy.mode === "adaptive"
+      ? staleDaily && staleIdle
+        ? "adaptive"
+        : undefined
+      : staleDaily && staleIdle
+        ? (dailyResetAt ?? Number.POSITIVE_INFINITY) <= (idleExpiresAt ?? Number.POSITIVE_INFINITY)
+          ? "daily"
+          : "idle"
+        : staleIdle
+          ? "idle"
+          : staleDaily
+            ? "daily"
+            : undefined;
   return {
-    fresh: !stale,
+    fresh: !staleReason,
     dailyResetAt,
     idleExpiresAt,
     staleDaily,
     staleIdle,
+    ...(staleReason ? { staleReason } : {}),
   };
 }
 
