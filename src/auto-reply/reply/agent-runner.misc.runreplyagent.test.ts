@@ -376,7 +376,7 @@ describe("runReplyAgent auto-compaction token update", () => {
     expect(stored[sessionKey].totalTokens).toBe(55_000);
   });
 
-  it("continues when preflight compaction reports the session is below threshold", async () => {
+  it("continues when preflight compaction reports a skip-like no-op result", async () => {
     const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-preflight-skip-"));
     const storePath = path.join(tmp, "sessions.json");
     const sessionKey = "main";
@@ -388,9 +388,9 @@ describe("runReplyAgent auto-compaction token update", () => {
     await seedSessionStore({ storePath, sessionKey, entry: sessionEntry });
 
     compactState.compactEmbeddedPiSessionMock.mockResolvedValueOnce({
-      ok: true,
+      ok: false,
       compacted: false,
-      reason: "below threshold",
+      reason: "already under target",
     });
     runEmbeddedPiAgentMock.mockResolvedValueOnce({
       payloads: [{ text: "ok" }],

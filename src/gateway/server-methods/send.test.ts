@@ -1462,7 +1462,7 @@ describe("gateway send mirroring", () => {
     });
   });
 
-  it("does not block message.action responses on source transcript mirroring", async () => {
+  it("waits for source transcript mirroring before responding to message.action", async () => {
     const telegramPlugin: ChannelPlugin = {
       id: "telegram",
       meta: {
@@ -1495,30 +1495,42 @@ describe("gateway send mirroring", () => {
     );
     mocks.appendAssistantMessageToSessionTranscript.mockReturnValueOnce(mirrorDeferred.promise);
 
-    const { respond } = await runMessageActionRequest({
-      channel: "telegram",
-      action: "send",
+    const respond = vi.fn();
+    const request = sendHandlers["message.action"]({
       params: {
-        to: "chat-123",
-        message: "visible media caption",
-      },
-      sessionKey: "agent:main:telegram:direct:chat-123",
-      agentId: "main",
-      toolContext: {
-        currentChannelProvider: "telegram",
-        currentChannelId: "chat-123",
-      },
-      idempotencyKey: "idem-async-source-message-action",
+        channel: "telegram",
+        action: "send",
+        params: {
+          to: "chat-123",
+          message: "visible media caption",
+        },
+        sessionKey: "agent:main:telegram:direct:chat-123",
+        agentId: "main",
+        toolContext: {
+          currentChannelProvider: "telegram",
+          currentChannelId: "chat-123",
+        },
+        idempotencyKey: "idem-async-source-message-action",
+      } as never,
+      respond,
+      context: makeContext(),
+      req: { type: "req", id: "1", method: "message.action" },
+      client: null,
+      isWebchatConnect: () => false,
     });
 
-    expect(firstRespondCall(respond)[0]).toBe(true);
-    expect(mocks.appendAssistantMessageToSessionTranscript).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(mocks.appendAssistantMessageToSessionTranscript).toHaveBeenCalledTimes(1);
+    });
+    expect(respond).not.toHaveBeenCalled();
 
     mirrorDeferred.resolve({ ok: true, sessionFile: "x" });
-    await Promise.resolve();
+    await request;
+
+    expect(firstRespondCall(respond)[0]).toBe(true);
   });
 
-  it("preserves source transcript mirror order without blocking message.action responses", async () => {
+  it("preserves source transcript mirror order before message.action responses", async () => {
     const telegramPlugin: ChannelPlugin = {
       id: "telegram",
       meta: {
@@ -1553,49 +1565,70 @@ describe("gateway send mirroring", () => {
       .mockReturnValueOnce(firstMirrorDeferred.promise)
       .mockResolvedValueOnce({ ok: true, sessionFile: "x" });
 
-    const first = await runMessageActionRequest({
-      channel: "telegram",
-      action: "send",
+    const firstRespond = vi.fn();
+    const secondRespond = vi.fn();
+    const first = sendHandlers["message.action"]({
       params: {
-        to: "chat-123",
-        message: "first visible reply",
-      },
-      sessionKey: "agent:main:telegram:direct:chat-123",
-      agentId: "main",
-      toolContext: {
-        currentChannelProvider: "telegram",
-        currentChannelId: "chat-123",
-      },
-      idempotencyKey: "idem-ordered-source-message-action-1",
+        channel: "telegram",
+        action: "send",
+        params: {
+          to: "chat-123",
+          message: "first visible reply",
+        },
+        sessionKey: "agent:main:telegram:direct:chat-123",
+        agentId: "main",
+        toolContext: {
+          currentChannelProvider: "telegram",
+          currentChannelId: "chat-123",
+        },
+        idempotencyKey: "idem-ordered-source-message-action-1",
+      } as never,
+      respond: firstRespond,
+      context: makeContext(),
+      req: { type: "req", id: "1", method: "message.action" },
+      client: null,
+      isWebchatConnect: () => false,
     });
-    const second = await runMessageActionRequest({
-      channel: "telegram",
-      action: "send",
+    await vi.waitFor(() => {
+      expect(mocks.appendAssistantMessageToSessionTranscript).toHaveBeenCalledTimes(1);
+    });
+    const second = sendHandlers["message.action"]({
       params: {
-        to: "chat-123",
-        message: "second visible reply",
-      },
-      sessionKey: "agent:main:telegram:direct:chat-123",
-      agentId: "main",
-      toolContext: {
-        currentChannelProvider: "telegram",
-        currentChannelId: "chat-123",
-      },
-      idempotencyKey: "idem-ordered-source-message-action-2",
+        channel: "telegram",
+        action: "send",
+        params: {
+          to: "chat-123",
+          message: "second visible reply",
+        },
+        sessionKey: "agent:main:telegram:direct:chat-123",
+        agentId: "main",
+        toolContext: {
+          currentChannelProvider: "telegram",
+          currentChannelId: "chat-123",
+        },
+        idempotencyKey: "idem-ordered-source-message-action-2",
+      } as never,
+      respond: secondRespond,
+      context: makeContext(),
+      req: { type: "req", id: "2", method: "message.action" },
+      client: null,
+      isWebchatConnect: () => false,
     });
 
-    expect(firstRespondCall(first.respond)[0]).toBe(true);
-    expect(firstRespondCall(second.respond)[0]).toBe(true);
     expect(mocks.appendAssistantMessageToSessionTranscript).toHaveBeenCalledTimes(1);
+    expect(firstRespond).not.toHaveBeenCalled();
+    expect(secondRespond).not.toHaveBeenCalled();
     expect(appendTranscriptCall(0)).toEqual(
       expect.objectContaining({ text: "first visible reply" }),
     );
 
     firstMirrorDeferred.resolve({ ok: true, sessionFile: "x" });
-    await vi.waitFor(() => {
-      expect(mocks.appendAssistantMessageToSessionTranscript).toHaveBeenCalledTimes(2);
-    });
+    await first;
+    await second;
 
+    expect(firstRespondCall(firstRespond)[0]).toBe(true);
+    expect(firstRespondCall(secondRespond)[0]).toBe(true);
+    expect(mocks.appendAssistantMessageToSessionTranscript).toHaveBeenCalledTimes(2);
     expect(appendTranscriptCall(1)).toEqual(
       expect.objectContaining({ text: "second visible reply" }),
     );

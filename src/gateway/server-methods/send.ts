@@ -299,12 +299,11 @@ function resolveSourceReplyTranscriptMirrorQueueKey(
 function scheduleDeliveredSourceReplyTranscriptMirror(params: {
   context: GatewayRequestContext;
   mirror: Parameters<typeof mirrorDeliveredSourceReplyToTranscript>[0];
-}) {
+}): Promise<void> {
   const queueKey = resolveSourceReplyTranscriptMirrorQueueKey(params.mirror);
   const previous = sourceReplyTranscriptMirrorQueues.get(queueKey);
-  // Transcript mirroring is best-effort bookkeeping after a successful channel
-  // send. Queue it per session so gateway responses are not held hostage by
-  // session-store I/O while transcript order remains deterministic.
+  // Queue per session so current-conversation source replies are visible before
+  // a following turn can read the transcript.
   const queued = (async () => {
     await previous?.catch(() => undefined);
     await mirrorDeliveredSourceReplyToTranscriptBestEffort(params);
@@ -317,6 +316,7 @@ function scheduleDeliveredSourceReplyTranscriptMirror(params: {
       }
     })
     .catch(() => undefined);
+  return queued;
 }
 
 export const sendHandlers: GatewayRequestHandlers = {
@@ -430,7 +430,7 @@ export const sendHandlers: GatewayRequestHandlers = {
         const agentId =
           normalizeOptionalString(request.agentId) ??
           (sessionKey ? resolveSessionAgentId({ sessionKey, config: cfg }) : undefined);
-        scheduleDeliveredSourceReplyTranscriptMirror({
+        await scheduleDeliveredSourceReplyTranscriptMirror({
           context,
           mirror: {
             action: request.action,

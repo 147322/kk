@@ -836,7 +836,7 @@ export async function runPreflightCompactionIfNeeded(params: {
 
   if (!result?.ok) {
     const reason = result?.reason ?? "not_compacted";
-    if (result?.ok && isPreflightCompactionSkipReason(reason)) {
+    if (isPreflightCompactionSkipReason(reason)) {
       logVerbose(`preflightCompaction skipped: sessionKey=${params.sessionKey} reason=${reason}`);
       return entry ?? params.sessionEntry;
     }
