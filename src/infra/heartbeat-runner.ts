@@ -230,9 +230,10 @@ function hasActiveReplyRunForAgent(
   listSessionKeys: () => readonly string[],
 ): boolean {
   const normalizedAgentId = normalizeAgentId(agentId);
-  return listSessionKeys().some(
-    (sessionKey) => resolveAgentIdFromSessionKey(sessionKey) === normalizedAgentId,
-  );
+  return listSessionKeys().some((sessionKey) => {
+    const parsed = parseAgentSessionKey(sessionKey);
+    return parsed ? normalizeAgentId(parsed.agentId) === normalizedAgentId : false;
+  });
 }
 
 function resolveHeartbeatChannelPlugin(channel: string): ChannelPlugin | undefined {
