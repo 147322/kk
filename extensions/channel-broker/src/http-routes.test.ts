@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
-import type { PluginRuntime } from "openclaw/plugin-sdk";
 import { BROKER_PROTOCOL_VERSION } from "openclaw/plugin-sdk/channel-broker";
+import type { PluginRuntime } from "openclaw/plugin-sdk/channel-plugin-common";
 import { createPluginRuntimeMock } from "openclaw/plugin-sdk/channel-test-helpers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
