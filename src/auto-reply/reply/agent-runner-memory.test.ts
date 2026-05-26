@@ -1058,7 +1058,6 @@ describe("runMemoryFlushIfNeeded", () => {
     compactEmbeddedPiSessionMock.mockResolvedValueOnce({
       ok: true,
       compacted: false,
-      reason: "already under target",
     });
     const sessionEntry: SessionEntry = {
       sessionId: "session",
