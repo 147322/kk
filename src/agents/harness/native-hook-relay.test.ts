@@ -2308,6 +2308,7 @@ describe("native hook relay command builder", () => {
   });
 
   it("can lower native hook relay process priority", () => {
+    const prefix = process.platform === "win32" ? "" : "nice -n 10 ";
     expect(
       buildNativeHookRelayCommand({
         provider: "codex",
@@ -2317,7 +2318,7 @@ describe("native hook relay command builder", () => {
         nice: 10,
       }),
     ).toBe(
-      "nice -n 10 openclaw hooks relay --provider codex --relay-id relay-1 --event pre_tool_use --timeout 5000",
+      `${prefix}openclaw hooks relay --provider codex --relay-id relay-1 --event pre_tool_use --timeout 5000`,
     );
   });
 });
