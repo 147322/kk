@@ -11,6 +11,7 @@ const discoverAuthStorageMock = vi.fn();
 const discoverModelsMock = vi.fn();
 const resolveModelAsyncMock = vi.fn();
 const resolveModelWithRegistryMock = vi.fn();
+const resolveModelAsyncMock = vi.fn();
 const getApiKeyForModelMock = vi.fn();
 const requireApiKeyMock = vi.fn();
 const resolveSessionAuthProfileOverrideMock = vi.fn();
@@ -361,6 +362,7 @@ describe("runBtwSideQuestion", () => {
     ensureOpenClawModelsJsonMock.mockReset();
     discoverAuthStorageMock.mockReset();
     discoverModelsMock.mockReset();
+    resolveModelAsyncMock.mockReset();
     resolveModelWithRegistryMock.mockReset();
     getApiKeyForModelMock.mockReset();
     requireApiKeyMock.mockReset();
@@ -395,6 +397,11 @@ describe("runBtwSideQuestion", () => {
       return { messages: entries.flatMap((entry) => (entry.message ? [entry.message] : [])) };
     });
     resolveModelWithRegistryMock.mockReturnValue({
+      provider: "anthropic",
+      id: "claude-sonnet-4-6",
+      api: "anthropic-messages",
+    });
+    resolveModelAsyncMock.mockResolvedValue({
       provider: "anthropic",
       id: "claude-sonnet-4-6",
       api: "anthropic-messages",
